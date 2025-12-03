@@ -134,163 +134,164 @@ window.Quarto = {
 
 <section id="primera-parte-simulación-de-eventos-demográficos" class="level2">
 <h2 class="anchored" data-anchor-id="primera-parte-simulación-de-eventos-demográficos">Primera Parte: Simulación de Eventos Demográficos</h2>
-<p>Esta primera parte del trabajo final se enfoca en la aplicación del enfoque de microsimulación para generar trayectorias de vida individuales. El objetivo central es replicar el comportamiento de una cohorte real mediante la generación de tiempos de espera aleatorios a partir de datos agregados (tasas).</p>
-<p>Para ello, utilizaremos el Método de la Transformada Inversa aplicado sobre tasas específicas por edad, entendidas bajo el supuesto de un Modelo de Riesgo Constante a Intervalos (Piecewise-Constant Hazard). Este enfoque nos permite transitar del nivel macro (tasas poblacionales) al nivel micro (biografías individuales).</p>
+<p>Esta primera parte del trabajo final se enfoca en la aplicación de simulación para generar trayectorias de vida individuales. El objetivo central es replicar el comportamiento de una cohorte real mediante la generación de tiempos de espera aleatorios a partir de datos agregados.</p>
+<p>Para ello, se utiliza el Método de la Transformada Inversa aplicado sobre tasas específicas por edad, entendidas bajo el supuesto de un Modelo de Riesgo Constante a Intervalos (Piecewise-Constant Hazard).</p>
 <section id="selección-del-caso-de-estudio" class="level3">
 <h3 class="anchored" data-anchor-id="selección-del-caso-de-estudio">Selección del Caso de Estudio</h3>
-<p>Para este ejercicio hemos seleccionado a Estados Unidos como población de estudio y el año 2015 como período de referencia. Esta elección se justifica por la disponibilidad de datos de alta calidad y el interés en analizar un régimen demográfico moderno, caracterizado por una alta esperanza de vida y una fecundidad controlada con postergación de la maternidad.</p>
-<p>Analizaremos dos eventos de naturaleza distinta para poner a prueba el modelo: 1. Fallecimiento (Mortalidad): Un evento universal e inevitable. 2. Primer Hijo (Fecundidad): Un evento no universal (no todas las mujeres lo experimentan) y condicional a no haberlo tenido antes.</p>
+<p>Para este ejercicio se seleccionó a Estados Unidos como población de estudio y el año 2015 como período de referencia. Esta elección se justifica por la disponibilidad de datos y el interés en analizar una estructura demográfica moderna, teniendo una alta esperanza de vida y una fecundidad controlada con postergación de la maternidad.</p>
+<p>Se basará en analizar dos eventos de naturaleza distinta para poner a prueba el modelo: 1. Fallecimiento (Mortalidad): Un evento universal e inevitable. 2. Primer Hijo (Fecundidad): Un evento no universal (no todas las mujeres lo experimentan).</p>
 <p>Los datos provienen de dos fuentes de referencia internacional: - Human Mortality Database (HMD): Para las tasas de mortalidad (<span class="math inline">\(M_x\)</span>). - Human Fertility Database (HFD): Para las tasas de fecundidad condicionales (<span class="math inline">\(m_{1x}\)</span>).</p>
-<hr>
 </section>
 </section>
 <section id="carga-de-datos-y-análisis" class="level2">
 <h2 class="anchored" data-anchor-id="carga-de-datos-y-análisis">1. Carga de Datos y Análisis</h2>
-<p>El primer paso consiste en preparar el entorno de trabajo y los insumos numéricos que alimentarán el algoritmo de simulación. Cargamos las librerías necesarias, la función de simulación personalizada y las tablas de tasas reales.</p>
+<p>El primer paso consiste en preparar el entorno de trabajo asegurando reproducibilidad. Cargamos las librerías necesarias, la función de simulación personalizada(ste).</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2025</span>) <span class="co"># Semilla para asegurar la reproducibilidad de los resultados</span></span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Cargamos librería para análisis de supervivencia (Kaplan-Meier)</span></span>
+<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2025</span>) <span class="co">#semilla para asegurar la reproducibilidad de los resultados</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co">#libreria para analisis de supervivencia</span></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(survival) </span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Cargamos la función de simulación personalizada (algoritmo ste)</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># cargamos la función de simulacion ste</span></span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">source</span>(<span class="st">"ste.r"</span>) </span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 <section id="procesamiento-de-las-tablas-de-tasas" class="level3">
 <h3 class="anchored" data-anchor-id="procesamiento-de-las-tablas-de-tasas">1.1. Procesamiento de las Tablas de Tasas</h3>
-<p>Realizamos la lectura de los archivos brutos y aplicamos procedimientos de limpieza. Esto es fundamental porque los archivos demográficos suelen contener notaciones de intervalos abiertos (como 110+) o valores perdidos que impedirían el cálculo matemático de las integrales de riesgo.</p>
-<p>Para la mortalidad, convertimos el intervalo abierto en una edad numérica cerrada para permitir la simulación hasta la extinción de la cohorte. Para la fecundidad, imputamos un riesgo cero (0) en aquellas edades donde no se registran nacimientos o existen datos faltantes, asumiendo nulidad del evento.</p>
+<p>Se realiza la lectura de los archivos brutos y se limpiezan para poder trabajar con ellos. Esto es fundamental porque los archivos demográficos pueden tener notaciones de intervalos abiertos (como 110+) o valores perdidos que no permiten el cálculo matemático de las integrales de riesgo, por ejemplo.</p>
+<p>Para la mortalidad, se convierte el intervalo abierto en una edad numérica cerrada para permitir la simulación hasta la extinción de la cohorte. Para la fecundidad, imputamos un riesgo cero (0) en aquellas edades donde no se registran nacimientos o existen datos faltantes.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># --- A) MORTALIDAD (Deaths_1x1.txt - HMD) ---</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>mx_data <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="fu">file.path</span>(<span class="st">"datos"</span>,<span class="st">"Mx_1x1.txt"</span>),</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>                    <span class="at">sep =</span> <span class="st">""</span>, <span class="at">skip=</span> <span class="dv">1</span>, <span class="at">header =</span> T)  </span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>   </span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Tratamiento del intervalo abierto "110+" pasándolo a "110" numérico</span></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>mx_data<span class="sc">$</span>Age <span class="ot">&lt;-</span> <span class="fu">as.character</span>(mx_data<span class="sc">$</span>Age) </span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>mx_data<span class="sc">$</span>Age[mx_data<span class="sc">$</span>Age <span class="sc">==</span><span class="st">"110+"</span>] <span class="ot">&lt;-</span> <span class="st">"110"</span>  </span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Filtramos por el año seleccionado (2015) y sexo femenino</span></span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>mort <span class="ot">&lt;-</span> mx_data[ mx_data<span class="sc">$</span>Year <span class="sc">==</span> <span class="dv">2015</span>, <span class="fu">c</span>(<span class="st">"Age"</span>, <span class="st">"Female"</span>)]</span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>mort<span class="sc">$</span>Age <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(mort<span class="sc">$</span>Age)  </span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>mort<span class="sc">$</span>Female <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(mort<span class="sc">$</span>Female)</span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(mort) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"edad"</span>, <span class="st">"h"</span>) <span class="co"># Renombramos a 'h' (hazard rate) para la función ste</span></span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="co"># --- B) FECUNDIDAD (USAmi.txt - HFD) ---</span></span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>fx_data <span class="ot">&lt;-</span> <span class="fu">read.table</span>(<span class="fu">file.path</span>(<span class="st">"datos"</span>, <span class="st">"USAmi.txt"</span>), </span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>                      <span class="at">header =</span> T, <span class="at">skip =</span> <span class="dv">2</span>, <span class="at">stringsAsFactors =</span> F, <span class="at">na.strings =</span> <span class="st">"."</span>) </span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a><span class="co"># Limpieza de etiquetas de edad con símbolos (+ y -)</span></span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>fx_data<span class="sc">$</span>Age <span class="ot">&lt;-</span> <span class="fu">as.character</span>(fx_data<span class="sc">$</span>Age)</span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>fx_data<span class="sc">$</span>Age[fx_data<span class="sc">$</span>Age <span class="sc">==</span> <span class="st">"55+"</span>] <span class="ot">&lt;-</span> <span class="st">"55"</span> </span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>fx_data<span class="sc">$</span>Age[fx_data<span class="sc">$</span>Age <span class="sc">==</span> <span class="st">"12-"</span>] <span class="ot">&lt;-</span> <span class="st">"12"</span> </span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a><span class="co"># Seleccionamos la tasa condicional al primer hijo (m1x)</span></span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>fert <span class="ot">&lt;-</span> fx_data[fx_data<span class="sc">$</span>Year <span class="sc">==</span> <span class="dv">2015</span>, <span class="fu">c</span>(<span class="st">"Age"</span>, <span class="st">"m1x"</span>)] </span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a><span class="co"># Conversión a numérico y tratamiento de NAs (imputación de riesgo nulo)</span></span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>fert<span class="sc">$</span>Age <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(fert<span class="sc">$</span>Age)</span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>fert<span class="sc">$</span>m1x <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(fert<span class="sc">$</span>m1x)</span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>fert<span class="sc">$</span>m1x[<span class="fu">is.na</span>(fert<span class="sc">$</span>m1x)] <span class="ot">&lt;-</span> <span class="dv">0</span> </span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(fert) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"edad"</span>, <span class="st">"h"</span>) <span class="co"># Renombramos a 'h' para la función ste</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># mortalidad</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>mx_data <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="fu">file.path</span>( <span class="st">"datos"</span>, <span class="st">"Mx_1x1.txt"</span>), <span class="at">sep =</span><span class="st">""</span>, <span class="at">skip=</span> <span class="dv">1</span>, <span class="at">header =</span> T)   </span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>   </span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 110+ pasandolo a 110 numerico</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>mx_data<span class="sc">$</span>Age <span class="ot">&lt;-</span> <span class="fu">as.character</span>( mx_data<span class="sc">$</span>Age)  </span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>mx_data<span class="sc">$</span>Age[ mx_data<span class="sc">$</span>Age <span class="sc">==</span><span class="st">"110+"</span>] <span class="ot">&lt;-</span> <span class="st">"110"</span>  </span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co">#filtramos por el año seleccionado (2015) y sexo femenino</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>mort <span class="ot">&lt;-</span> mx_data[ mx_data<span class="sc">$</span>Year <span class="sc">==</span> <span class="dv">2015</span>, <span class="fu">c</span>(<span class="st">"Age"</span>, <span class="st">"Female"</span>)]</span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>mort<span class="sc">$</span>Age <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(mort<span class="sc">$</span>Age)  </span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>mort<span class="sc">$</span>Female <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(mort<span class="sc">$</span>Female)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(mort) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"edad"</span>, <span class="st">"h"</span>) <span class="co"># Renombramos a h para la función ste</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a><span class="co"># fecundidad</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>fx_data <span class="ot">&lt;-</span> <span class="fu">read.table</span>(<span class="fu">file.path</span>(<span class="st">"datos"</span>, <span class="st">"USAmi.txt"</span>), </span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>                    <span class="at">header=</span> T,<span class="at">skip=</span> <span class="dv">2</span>,<span class="at">stringsAsFactors =</span> F,<span class="at">na.strings =</span> <span class="st">"."</span>) </span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="co"># nos ahorramos problemas de codigo</span></span>
+<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a>fx_data<span class="sc">$</span>Age <span class="ot">&lt;-</span> <span class="fu">as.character</span>(fx_data<span class="sc">$</span>Age)</span>
+<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a>fx_data<span class="sc">$</span>Age[fx_data<span class="sc">$</span>Age <span class="sc">==</span> <span class="st">"55+"</span>] <span class="ot">&lt;-</span><span class="st">"55"</span> </span>
+<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a>fx_data<span class="sc">$</span>Age[fx_data<span class="sc">$</span>Age <span class="sc">==</span> <span class="st">"12-"</span>] <span class="ot">&lt;-</span><span class="st">"12"</span> </span>
+<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a><span class="co"># agarramos solo 2015 y tasa condicional al primer hijo (m1x)</span></span>
+<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>fert <span class="ot">&lt;-</span> fx_data[ fx_data<span class="sc">$</span>Year <span class="sc">==</span> <span class="dv">2015</span>, <span class="fu">c</span>(<span class="st">"Age"</span>, <span class="st">"m1x"</span>)]  </span>
+<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a><span class="co"># confirmamos que sean numeros y los NA´s que sean 0, osea riesgo nulo</span></span>
+<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a>fert<span class="sc">$</span>Age <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(fert<span class="sc">$</span>Age) </span>
+<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>fert<span class="sc">$</span>m1x <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(fert<span class="sc">$</span>m1x)  </span>
+<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a>fert<span class="sc">$</span>m1x[ <span class="fu">is.na</span>(fert<span class="sc">$</span>m1x)] <span class="ot">&lt;-</span> <span class="dv">0</span>   </span>
+<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a> </span>
+<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(fert) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"edad"</span>, <span class="st">"h"</span>)<span class="co"># renom h para la función ste</span></span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="análisis-visual-de-los-insumos-tasas" class="level3">
 <h3 class="anchored" data-anchor-id="análisis-visual-de-los-insumos-tasas">1.2. Análisis Visual de los Insumos (Tasas)</h3>
-<p>Antes de simular, es crucial entender la estructura de los datos de entrada. Graficamos las tasas específicas por edad para verificar que sigan los patrones demográficos esperados.</p>
+<p>Antes de simular, es importante entender la estructura de los datos de entrada. Graficar las tasas especificas por edad ayuda a verificar que sigan los patrones demográficos esperados.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Gráfico de las Tasas de Mortalidad (Mx)</span></span>
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># grafico de las tasas de mortalidad(Mx)</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(mort<span class="sc">$</span>edad, mort<span class="sc">$</span>h, <span class="at">type=</span><span class="st">"l"</span>, <span class="at">col=</span><span class="st">"red"</span>, <span class="at">lwd=</span><span class="dv">2</span>, <span class="at">log=</span><span class="st">"y"</span>,</span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>     <span class="at">main=</span><span class="st">"1. Tasas Mortalidad (Mx) USA, 2015"</span>, <span class="at">xlab=</span><span class="st">"Edad"</span>, <span class="at">ylab=</span><span class="st">"log(h)"</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="Parcial_2_files/figure-html/grafico_mx-1.png" class="img-fluid figure-img" width="576"></p>
+<p><img src="Parcial_2_files/figure-html/grafico_mx-1.png" class="img-fluid figure-img" width="672"></p>
 </figure>
 </div>
 </div>
 </div>
 <p><strong>Descripción:</strong> Este gráfico muestra la estructura del riesgo de muerte por edad para la mujeres de Estados Unidos en 2015, se usa una escala logarítmica en el eje vertical para ver adecuadamente las variaciones de magnitud especialmente a edades tempranas. La curva sigue el patrón en forma de “J”, siendo mas característica en las poblaciones modernas. Se observa un nivel de riesgo relativamente elevado en el año 0, que corresponde a la mortalidad infantil, luego se ve un descenso rápido hasta alcanzar el minimo durante la niñez (alrededor de los 10 años). A partir de la adolescencia y la adultez temprana, la curva toma un ascenso lineal en la escala logarítmica, lo que signfica un crecimiento exponencial del riesgo de muerte que se asocia al proceso biológico.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Gráfico de las Tasas de Fecundidad (m1x)</span></span>
+<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">#grafico de las Tasas de Fecundidad</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(fert<span class="sc">$</span>edad, fert<span class="sc">$</span>h, <span class="at">type=</span><span class="st">"l"</span>, <span class="at">col=</span><span class="st">"darkblue"</span>, <span class="at">lwd=</span><span class="dv">2</span>,</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>     <span class="at">main=</span><span class="st">"2. Tasas Condicionales 1er Hijo (m1x) USA, 2015"</span>, <span class="at">xlab=</span><span class="st">"Edad"</span>, <span class="at">ylab=</span><span class="st">"h"</span>)</span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="fu">grid</span>()</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="Parcial_2_files/figure-html/grafico_fx-1.png" class="img-fluid figure-img" width="576"></p>
+<p><img src="Parcial_2_files/figure-html/grafico_fx-1.png" class="img-fluid figure-img" width="672"></p>
 </figure>
 </div>
 </div>
 </div>
 <p><strong>Descripción:</strong> En este gráfico se representa la distribución de las tasas condicionales de tener el primer hijo. Para la cohorte implícita en las tasas de 2015, se observa que la intensidad del inicio de la maternidad es prácticamente nula antes de los 15 años y asciende con 2 modas hasta alcanzar su cúspide pasado los 30 años. Este pico tardío muestra un patrón de postergación de la maternidad visto en sociedades mas desarrolladas. Posteriormente, las tasas descienden de forma acelerada a partir de los 35 años, volviéndose nulas al finalizar el período fértil.</p>
-<hr>
 </section>
 </section>
-<section id="descripción-metodológica-del-procedimiento" class="level2">
-<h2 class="anchored" data-anchor-id="descripción-metodológica-del-procedimiento">2. Descripción Metodológica del Procedimiento</h2>
-<p>Una vez validados los insumos, detallamos el mecanismo estadístico utilizado para la simulación. La generación de las duraciones individuales (variable aleatoria T) se basa en el Método de la Transformada Inversa aplicado a funciones de riesgo empíricas.</p>
-<section id="fundamento-teórico-y-algoritmo" class="level3">
-<h3 class="anchored" data-anchor-id="fundamento-teórico-y-algoritmo">Fundamento Teórico y Algoritmo</h3>
+<section id="estrategia-metodológica" class="level2">
+<h2 class="anchored" data-anchor-id="estrategia-metodológica">2. Estrategia Metodológica</h2>
+<p>Para la generación de los tiempos de espera individuales, se usa el Método de la Transformada Inversa. Que permite transformar las tasas demográficas observadas en una distribución de duraciones, bajo el supuesto de que el riesgo es constante dentro de cada intervalo de edad.</p>
+<section id="fundamentos-del-algoritmo" class="level3">
+<h3 class="anchored" data-anchor-id="fundamentos-del-algoritmo">Fundamentos del Algoritmo</h3>
+<p>El procedimiento se basa en tres componentes teóricos que permiten el paso tasasa a individuos:</p>
 <ol type="1">
-<li><p>Definición del Riesgo: El modelo asume que las tasas observadas (<span class="math inline">\(M_x\)</span> para mortalidad o <span class="math inline">\(m_{1x}\)</span> para fecundidad) actúan como la función de riesgo instantáneo h(t). Asumimos que este riesgo es constante dentro de cada intervalo de edad de un año (supuesto de Piecewise-Constant Hazard), lo que simplifica la integración matemática.</p></li>
-<li><p>Cálculo del Riesgo Acumulado: Construimos la función de riesgo acumulado H(t) integrando las tasas por tramos. Esta función representa la acumulación total de exposición al riesgo hasta la edad t.</p></li>
-<li><p>Inversión Matemática: La base de la simulación es la relación entre el riesgo acumulado y la supervivencia: <span class="math inline">\(S(t) = e^{-H(t)}\)</span>. Dado que la función de supervivencia sigue una distribución uniforme en el intervalo [0,1], podemos generar un número aleatorio uniforme U y despejar el tiempo T mediante la fórmula inversa: <span class="math display">\[T = H^{-1}(-\ln(U))\]</span> Esto implica encontrar la edad exacta T tal que el riesgo acumulado en ese punto sea igual al valor <span class="math inline">\(-\ln(U)\)</span>.</p></li>
-<li><p>Implementación Computacional (ste.r): Para resolver esto numéricamente, utilizamos la función ste(). En lugar de usar optimizadores genéricos que pueden ser inestables con funciones escalonadas, esta función implementa un método iterativo de búsqueda de intervalo.</p>
-<ul>
-<li>Primero, localiza el intervalo de edad entero <span class="math inline">\([x, x+1)\)</span> donde se alcanza el riesgo objetivo.</li>
-<li>Segundo, calcula la fracción de tiempo exacta dentro de ese año mediante interpolación lineal, basándose en la tasa de ese intervalo específico.</li>
-</ul></li>
-<li><p>Tratamiento de la Censura (Eventos No-Universales): Un aspecto crítico del modelo es su capacidad para manejar eventos que no ocurren a todos los individuos, como tener un primer hijo.</p>
-<ul>
-<li>El modelo calcula la probabilidad de supervivencia al final de la tabla (<span class="math inline">\(S_{min} = e^{-H_{max}}\)</span>).</li>
-<li>Si el número aleatorio simulado U para un individuo es menor que <span class="math inline">\(S_{min}\)</span>, significa que esa persona cae en la fracción de la población que nunca experimenta el evento.</li>
-<li>En estos casos, la función asigna explícitamente un tiempo <span class="math inline">\(T = Inf\)</span> (infinito), lo que se interpreta como una censura a la derecha al final de la vida reproductiva.</li>
-</ul></li>
+<li><strong>Modelización del Riesgo Instantáneo:</strong> Se asume que las tasas especificas observadas en las tablas (<span class="math inline">\(M_x\)</span> o <span class="math inline">\(m_{1x}\)</span>) equivalen a la función de riesgo <span class="math inline">\(h(t)\)</span>. Para simplificar la integración matemática, se considera que este riesgo se mantiene constante dentro de cada tramo de edad.</li>
+<li><strong>Construcción del Riesgo Acumulado:</strong> A partir de las tasas, se llega a la función de riesgo acumulado <span class="math inline">\(H(t)\)</span>, que es el resultado de la integración del riesgo hasta el tiempo <span class="math inline">\(t\)</span>. Esta función es creciente y representa la cantidad de riesgo acumulado por un individuo desde el inicio de la exposición.</li>
+<li><strong>Inversión de Probablidad:</strong> Debido a que la función de distribución de supervivencia mapea tiempos a probabilidades en el rango [0,1], se puede hacer el proceso inverso: se genera un número aleatorio <span class="math inline">\(U\)</span> proveniente de una distribución Uniforme <span class="math inline">\(U(0,1)\)</span> y se despeja el tiempo <span class="math inline">\(t\)</span> asociado mediante la formula: <span class="math display">\[T = H^{-1}(-\ln(U)) \]</span> Esto significa buscar la edad exacta <span class="math inline">\(T\)</span> en la cual el riesgo acumulado alcanza el valor determinado por el componente aleatorio <span class="math inline">\(-\ln(U)\)</span>.</li>
 </ol>
-<hr>
+</section>
+<section id="implementación-numérica-ste.r" class="level3">
+<h3 class="anchored" data-anchor-id="implementación-numérica-ste.r">Implementación Numérica (<code>ste.r</code>)</h3>
+<p>La resolución analítica de la ecuación anterior para miles de casos requiere computación numérica. Para ello, utilizamos la función personalizada <code>ste()</code>.</p>
+</section>
+<section id="manejo-de-eventos-no-universales" class="level3">
+<h3 class="anchored" data-anchor-id="manejo-de-eventos-no-universales">Manejo de Eventos No Universales</h3>
+<p>Finalmente, el modelo <code>ste.r</code> tiene en cuenta que no todos los individuos experimentan todos los eventos (ejemplo, el nacimiento del primer hijo).</p>
+<p>Entonces, el algoritmo calcula primero la probabilidad teórica de finalizar el periodo reproductivo sin hijos. Si el número aleatorio <span class="math inline">\(U\)</span> del individuo cae dentro de ese rango de “no ocurrencia”, el sistema le asigna automáticamente un tiempo infinito. Entonces, la simulación distingue de manera correcta entre quienes postergan el evento y quienes nunca lo experimentan.</p>
 </section>
 </section>
-<section id="simulación-y-validación-de-resultados" class="level2">
-<h2 class="anchored" data-anchor-id="simulación-y-validación-de-resultados">3. Simulación y Validación de Resultados</h2>
-<p>En esta etapa procedemos a la ejecución del ejercicio: generar 10.000 biografías sintéticas para cada evento y validar si el modelo reproduce correctamente la realidad teórica subyacente.</p>
+<section id="generación-de-datos-y-validación-del-modelo" class="level2">
+<h2 class="anchored" data-anchor-id="generación-de-datos-y-validación-del-modelo">3. Generación de Datos y Validación del Modelo</h2>
+<p>Una vez definido la metodologia, se hace la simulación de 10.000 trayectorias individuales para cada evento. El objetivo de esta etapa es verificar si el mecanismo propuesto es capaz de reproducir correctamente la estructura de las tasas originales.</p>
 <section id="ejecución-de-la-simulación" class="level3">
 <h3 class="anchored" data-anchor-id="ejecución-de-la-simulación">3.1. Ejecución de la Simulación</h3>
-<p>Llamamos a la función ste() pasando como argumentos las tasas preparadas anteriormente. Solicitamos el retorno tanto de los tiempos simulados como del riesgo acumulado teórico (Haz=TRUE) para poder realizar la validación gráfica posterior.</p>
+<p>Se usa la función <code>ste()</code> descrita anteriormente, tomando como insumo las tasas limpias de mortalidad y fecundidad. El procedimiento no solo devuelve los tiempos simulados, sino también el vector de riesgo acumulado teórico, que es necesario para la validación del modelo.</p>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># --- Simulación del Evento Muerte ---</span></span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Generamos 10.000 tiempos de vida</span></span>
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co">#Simulacion del Evento Muerte</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co">#se generan 10.000 tiempos de espera basados en las tasas de mortalidad</span></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>sim_muerte <span class="ot">&lt;-</span> <span class="fu">ste</span>(<span class="at">n =</span> <span class="dv">10000</span>, <span class="at">edades =</span> mort<span class="sc">$</span>edad, <span class="at">lambda =</span> mort<span class="sc">$</span>h, <span class="at">Haz =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>eventos_muerte <span class="ot">&lt;-</span> sim_muerte[[<span class="dv">1</span>]] <span class="sc">&lt;</span> <span class="cn">Inf</span> <span class="co"># Identificamos observaciones completas (muertes)</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>H_muerte <span class="ot">&lt;-</span> sim_muerte[[<span class="dv">2</span>]] <span class="co"># Guardamos el Riesgo Acumulado teórico para comparar</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a> </span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="co"># --- Simulación del Evento Primer Hijo ---</span></span>
-<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Generamos 10.000 tiempos al primer nacimiento</span></span>
-<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>sim_hijo <span class="ot">&lt;-</span> <span class="fu">ste</span>(<span class="at">n =</span> <span class="dv">10000</span>, <span class="at">edades =</span> fert<span class="sc">$</span>edad, <span class="at">lambda =</span> fert<span class="sc">$</span>h, <span class="at">Haz =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>eventos_hijo <span class="ot">&lt;-</span> sim_hijo[[<span class="dv">1</span>]] <span class="sc">&lt;</span> <span class="cn">Inf</span> <span class="co"># Identificamos quiénes tuvieron hijos</span></span>
-<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>H_hijo <span class="ot">&lt;-</span> sim_hijo[[<span class="dv">2</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="co">#vector logico para identificar eventos observados contra censurados</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>eventos_muerte <span class="ot">&lt;-</span> sim_muerte[[<span class="dv">1</span>]] <span class="sc">&lt;</span> <span class="cn">Inf</span> </span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>H_muerte <span class="ot">&lt;-</span> sim_muerte[[<span class="dv">2</span>]] <span class="co">#riesgo acumulado teorico</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Simulacion del Evento Primer Hijo</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="co"># se repite el proceso para la fecundidad</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>sim_hijo <span class="ot">&lt;-</span> <span class="fu">ste</span>(<span class="at">n =</span> <span class="dv">10000</span>, <span class="at">edades =</span> fert<span class="sc">$</span>edad, <span class="at">lambda =</span> fert<span class="sc">$</span>h, <span class="at">Haz =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>eventos_hijo <span class="ot">&lt;-</span> sim_hijo[[<span class="dv">1</span>]] <span class="sc">&lt;</span> <span class="cn">Inf</span> </span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>H_hijo <span class="ot">&lt;-</span> sim_hijo[[<span class="dv">2</span>]]</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </div>
 </section>
 <section id="comparación-y-validación-gráfica" class="level3">
 <h3 class="anchored" data-anchor-id="comparación-y-validación-gráfica">3.2. Comparación y Validación Gráfica</h3>
-<p>El paso final y definitivo es la validación. Para ello, calculamos la función de supervivencia empírica de nuestros datos simulados utilizando el estimador de Kaplan-Meier (línea gris) y la superponemos con la función de supervivencia teórica derivada matemáticamente de las tasas (línea de color).</p>
+<p>La validación del modelo se realiza con la contraposición de dos curvas de supervivencia:</p>
+<ol type="1">
+<li><strong>Curva Esperada:</strong> Calculada matemáticamente a partir de las tasas de entrada (<span class="math inline">\(S(t) = e^{-H(t)}\)</span>). Representa el comportamiento ideal del fenomeno.</li>
+<li><strong>Curva Simulada:</strong> Estimada mediante el método de Kaplan-Meier sobre los 10.000 tiempos generados por el algoritmo.</li>
+</ol>
+<p>Si el procedimiento es correcto, la estimación Kaplan-Meier (linea gris) deberá superponerse a la función teórica (línea de color), confirmando que los datos simulados respetan la distribución de probabilidad original.</p>
 <section id="validación-de-mortalidad" class="level4">
 <h4 class="anchored" data-anchor-id="validación-de-mortalidad">Validación de Mortalidad</h4>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Graficamos la función de supervivencia estimada (Kaplan-Meier) de los datos simulados</span></span>
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">#graficamos la función de supervivencia estimada (Kaplan-Meier) de los datos simulados</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(<span class="fu">survfit</span>(<span class="fu">Surv</span>(sim_muerte[[<span class="dv">1</span>]], eventos_muerte) <span class="sc">~</span> <span class="dv">1</span>), </span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>     <span class="at">main=</span><span class="st">"3. S(t) Mortalidad (KM vs Teórico)"</span>, </span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>     <span class="at">xlab=</span><span class="st">"Edad (t)"</span>, <span class="at">ylab=</span><span class="st">"S(t)"</span>, <span class="at">col=</span><span class="st">"darkgray"</span>, <span class="at">lwd=</span><span class="dv">3</span>, <span class="at">mark.time =</span> <span class="cn">FALSE</span>,</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>     <span class="co"># Ajustamos los límites para asegurar que la curva teórica completa sea visible</span></span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>     <span class="at">xlim=</span><span class="fu">c</span>(<span class="dv">0</span>, <span class="fu">length</span>(H_muerte) <span class="sc">-</span> <span class="dv">1</span>), </span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>     <span class="at">ylim=</span><span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>))</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Superponemos la curva teórica esperada (exp(-H))</span></span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="fu">lines</span>(<span class="dv">0</span><span class="sc">:</span>(<span class="fu">length</span>(H_muerte)<span class="sc">-</span><span class="dv">1</span>), <span class="fu">exp</span>(<span class="sc">-</span>H_muerte), <span class="at">lwd =</span> <span class="dv">3</span>, <span class="at">col =</span> <span class="st">"red"</span>, <span class="at">lty =</span> <span class="dv">2</span>)</span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">"bottomleft"</span>, <span class="fu">c</span>(<span class="st">"Simulado (KM)"</span>, <span class="st">"Teórico"</span>), <span class="at">col=</span><span class="fu">c</span>(<span class="st">"darkgray"</span>,<span class="st">"red"</span>), <span class="at">lty=</span><span class="fu">c</span>(<span class="dv">1</span>,<span class="dv">2</span>), <span class="at">cex=</span><span class="fl">0.7</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>     <span class="at">xlim=</span><span class="fu">c</span>(<span class="dv">0</span>, <span class="fu">length</span>(H_muerte) <span class="sc">-</span> <span class="dv">1</span>), </span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>     <span class="at">ylim=</span><span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>))</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="co"># superponemos la curva teorica esperada</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="fu">lines</span>(<span class="dv">0</span><span class="sc">:</span>(<span class="fu">length</span>(H_muerte)<span class="sc">-</span><span class="dv">1</span>), <span class="fu">exp</span>(<span class="sc">-</span>H_muerte), <span class="at">lwd =</span> <span class="dv">3</span>, <span class="at">col =</span> <span class="st">"red"</span>, <span class="at">lty =</span> <span class="dv">2</span>)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">"bottomleft"</span>, <span class="fu">c</span>(<span class="st">"Simulado (KM)"</span>, <span class="st">"Teórico"</span>), <span class="at">col=</span><span class="fu">c</span>(<span class="st">"darkgray"</span>,<span class="st">"red"</span>), <span class="at">lty=</span><span class="fu">c</span>(<span class="dv">1</span>,<span class="dv">2</span>), <span class="at">cex=</span><span class="fl">0.7</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="Parcial_2_files/figure-html/validacion_muerte-1.png" class="img-fluid figure-img" width="576"></p>
+<p><img src="Parcial_2_files/figure-html/validacion_muerte-1.png" class="img-fluid figure-img" width="672"></p>
 </figure>
 </div>
 </div>
@@ -300,25 +301,24 @@ window.Quarto = {
 <section id="validación-de-fecundidad-primer-hijo" class="level4">
 <h4 class="anchored" data-anchor-id="validación-de-fecundidad-primer-hijo">Validación de Fecundidad (Primer Hijo)</h4>
 <div class="cell">
-<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Graficamos la función de supervivencia estimada (Kaplan-Meier)</span></span>
+<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co">#graficamos la funcion de supervivencia estimada</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(<span class="fu">survfit</span>(<span class="fu">Surv</span>(sim_hijo[[<span class="dv">1</span>]], eventos_hijo) <span class="sc">~</span> <span class="dv">1</span>), </span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>     <span class="at">main=</span><span class="st">"4. S(t) Primer Hijo (KM vs Teórico)"</span>, </span>
 <span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>     <span class="at">xlab=</span><span class="st">"Edad (t)"</span>, <span class="at">ylab=</span><span class="st">"S(t)"</span>, <span class="at">col=</span><span class="st">"darkgray"</span>, <span class="at">lwd=</span><span class="dv">3</span>, <span class="at">xlim=</span><span class="fu">c</span>(<span class="dv">10</span>, <span class="dv">50</span>), <span class="at">mark.time =</span> <span class="cn">FALSE</span>)</span>
 <span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Superponemos la curva teórica. Añadimos 1s al inicio para las edades pre-reproductivas.</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="co">#superponemos la curva teórica</span></span>
 <span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>S_hijo_teorica <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="fu">rep</span>(<span class="dv">1</span>, <span class="fu">min</span>(fert<span class="sc">$</span>edad)), <span class="fu">exp</span>(<span class="sc">-</span>H_hijo))</span>
 <span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="fu">lines</span>(<span class="dv">0</span><span class="sc">:</span>(<span class="fu">length</span>(S_hijo_teorica)<span class="sc">-</span><span class="dv">1</span>), S_hijo_teorica, <span class="at">lwd=</span><span class="dv">2</span>, <span class="at">col=</span><span class="st">"blue"</span>, <span class="at">lty=</span><span class="dv">2</span>)</span>
 <span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">"bottomleft"</span>, <span class="fu">c</span>(<span class="st">"Simulado (KM)"</span>, <span class="st">"Teórico"</span>), <span class="at">col=</span><span class="fu">c</span>(<span class="st">"darkgray"</span>,<span class="st">"blue"</span>), <span class="at">lty=</span><span class="fu">c</span>(<span class="dv">1</span>,<span class="dv">2</span>), <span class="at">cex=</span><span class="fl">0.7</span>)</span></code><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <div class="cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="Parcial_2_files/figure-html/validacion_fecundidad-1.png" class="img-fluid figure-img" width="576"></p>
+<p><img src="Parcial_2_files/figure-html/validacion_fecundidad-1.png" class="img-fluid figure-img" width="672"></p>
 </figure>
 </div>
 </div>
 </div>
 <p><strong>Resultados Obtenidos:</strong> Este último gráfico valida la simulación del evento primer nacimiento, comparando la probabilidad de permanecer sin hijos a lo largo del tiempo. La curva muestra un descenso mayor entre los 20 y 35 años, que coincide con las edades de mayor fecundidad. El hecho fundamental de este gráfico es que la función de supervivencia no desciende hasta cero, sino que se estabiliza en una meseta a partir de los 40 años. El nivel que queda al final representa la proporción de mujeres que terminan su vida fértil sin haber tenido hijos. La coincidencia entre ambas curvas en la meseta final valida mas el modelo: indica que se asignó correctamente tiempos censurados (infinitos) a las mujeres que no experimentaron la maternidad.</p>
-<pre><code></code></pre>
 </section>
 </section>
 </section>

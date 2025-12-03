@@ -7,83 +7,82 @@ editor: visual
 
 ## Primera Parte: Simulación de Eventos Demográficos
 
-Esta primera parte del trabajo final se enfoca en la aplicación del enfoque de microsimulación para generar trayectorias de vida individuales. El objetivo central es replicar el comportamiento de una cohorte real mediante la generación de tiempos de espera aleatorios a partir de datos agregados (tasas).
+Esta primera parte del trabajo final se enfoca en la aplicación de simulación para generar trayectorias de vida individuales. El objetivo central es replicar el comportamiento de una cohorte real mediante la generación de tiempos de espera aleatorios a partir de datos agregados.
 
-Para ello, utilizaremos el Método de la Transformada Inversa aplicado sobre tasas específicas por edad, entendidas bajo el supuesto de un Modelo de Riesgo Constante a Intervalos (Piecewise-Constant Hazard). Este enfoque nos permite transitar del nivel macro (tasas poblacionales) al nivel micro (biografías individuales).
+Para ello, se utiliza el Método de la Transformada Inversa aplicado sobre tasas específicas por edad, entendidas bajo el supuesto de un Modelo de Riesgo Constante a Intervalos (Piecewise-Constant Hazard).
 
 ### Selección del Caso de Estudio
 
-Para este ejercicio hemos seleccionado a Estados Unidos como población de estudio y el año 2015 como período de referencia. Esta elección se justifica por la disponibilidad de datos de alta calidad y el interés en analizar un régimen demográfico moderno, caracterizado por una alta esperanza de vida y una fecundidad controlada con postergación de la maternidad.
+Para este ejercicio se seleccionó a Estados Unidos como población de estudio y el año 2015 como período de referencia. Esta elección se justifica por la disponibilidad de datos y el interés en analizar una estructura demográfica moderna, teniendo una alta esperanza de vida y una fecundidad controlada con postergación de la maternidad.
 
-Analizaremos dos eventos de naturaleza distinta para poner a prueba el modelo:
+Se basará en analizar dos eventos de naturaleza distinta para poner a prueba el modelo:
 1. Fallecimiento (Mortalidad): Un evento universal e inevitable.
-2. Primer Hijo (Fecundidad): Un evento no universal (no todas las mujeres lo experimentan) y condicional a no haberlo tenido antes.
+2. Primer Hijo (Fecundidad): Un evento no universal (no todas las mujeres lo experimentan).
 
 Los datos provienen de dos fuentes de referencia internacional:
 - Human Mortality Database (HMD): Para las tasas de mortalidad ($M_x$).
 - Human Fertility Database (HFD): Para las tasas de fecundidad condicionales ($m_{1x}$).
 
-------------------------------------------------------------------------
+
 
 ## 1. Carga de Datos y Análisis
 
-El primer paso consiste en preparar el entorno de trabajo y los insumos numéricos que alimentarán el algoritmo de simulación. Cargamos las librerías necesarias, la función de simulación personalizada y las tablas de tasas reales.
+El primer paso consiste en preparar el entorno de trabajo asegurando reproducibilidad. Cargamos las librerías necesarias, la función de simulación personalizada(ste).
 
 ```{r setup, include=TRUE}
-set.seed(2025) # Semilla para asegurar la reproducibilidad de los resultados
-# Cargamos librería para análisis de supervivencia (Kaplan-Meier)
+set.seed(2025) #semilla para asegurar la reproducibilidad de los resultados
+#libreria para analisis de supervivencia
 library(survival) 
-# Cargamos la función de simulación personalizada (algoritmo ste)
+# cargamos la función de simulacion ste
 source("ste.r") 
 ```
 
 ### 1.1. Procesamiento de las Tablas de Tasas
 
-Realizamos la lectura de los archivos brutos y aplicamos procedimientos de limpieza. Esto es fundamental porque los archivos demográficos suelen contener notaciones de intervalos abiertos (como 110+) o valores perdidos que impedirían el cálculo matemático de las integrales de riesgo.
+Se realiza la lectura de los archivos brutos y se limpiezan para poder trabajar con ellos. Esto es fundamental porque los archivos demográficos pueden tener notaciones de intervalos abiertos (como 110+) o valores perdidos que no permiten el cálculo matemático de las integrales de riesgo, por ejemplo.
 
-Para la mortalidad, convertimos el intervalo abierto en una edad numérica cerrada para permitir la simulación hasta la extinción de la cohorte. Para la fecundidad, imputamos un riesgo cero (0) en aquellas edades donde no se registran nacimientos o existen datos faltantes, asumiendo nulidad del evento.
+Para la mortalidad, se convierte el intervalo abierto en una edad numérica cerrada para permitir la simulación hasta la extinción de la cohorte. Para la fecundidad, imputamos un riesgo cero (0) en aquellas edades donde no se registran nacimientos o existen datos faltantes.
 
 ```{r carga_datos, include=TRUE}
-# --- A) MORTALIDAD (Deaths_1x1.txt - HMD) ---
-mx_data <- read.csv(file.path("datos","Mx_1x1.txt"),
-                    sep = "", skip= 1, header = T)  
+# mortalidad
+mx_data <- read.csv(file.path( "datos", "Mx_1x1.txt"), sep ="", skip= 1, header = T)   
    
-# Tratamiento del intervalo abierto "110+" pasándolo a "110" numérico
-mx_data$Age <- as.character(mx_data$Age) 
-mx_data$Age[mx_data$Age =="110+"] <- "110"  
+# 110+ pasandolo a 110 numerico
+mx_data$Age <- as.character( mx_data$Age)  
+mx_data$Age[ mx_data$Age =="110+"] <- "110"  
 
-# Filtramos por el año seleccionado (2015) y sexo femenino
+#filtramos por el año seleccionado (2015) y sexo femenino
 mort <- mx_data[ mx_data$Year == 2015, c("Age", "Female")]
 mort$Age <- as.numeric(mort$Age)  
 mort$Female <- as.numeric(mort$Female)
-names(mort) <- c("edad", "h") # Renombramos a 'h' (hazard rate) para la función ste
+names(mort) <- c("edad", "h") # Renombramos a h para la función ste
 
-# --- B) FECUNDIDAD (USAmi.txt - HFD) ---
+# fecundidad
 fx_data <- read.table(file.path("datos", "USAmi.txt"), 
-                      header = T, skip = 2, stringsAsFactors = F, na.strings = ".") 
+                    header= T,skip= 2,stringsAsFactors = F,na.strings = ".") 
 
-# Limpieza de etiquetas de edad con símbolos (+ y -)
+# nos ahorramos problemas de codigo
 fx_data$Age <- as.character(fx_data$Age)
-fx_data$Age[fx_data$Age == "55+"] <- "55" 
-fx_data$Age[fx_data$Age == "12-"] <- "12" 
+fx_data$Age[fx_data$Age == "55+"] <-"55" 
+fx_data$Age[fx_data$Age == "12-"] <-"12" 
 
-# Seleccionamos la tasa condicional al primer hijo (m1x)
-fert <- fx_data[fx_data$Year == 2015, c("Age", "m1x")] 
+# agarramos solo 2015 y tasa condicional al primer hijo (m1x)
+fert <- fx_data[ fx_data$Year == 2015, c("Age", "m1x")]  
 
-# Conversión a numérico y tratamiento de NAs (imputación de riesgo nulo)
-fert$Age <- as.numeric(fert$Age)
-fert$m1x <- as.numeric(fert$m1x)
-fert$m1x[is.na(fert$m1x)] <- 0 
-
-names(fert) <- c("edad", "h") # Renombramos a 'h' para la función ste
+# confirmamos que sean numeros y los NA´s que sean 0, osea riesgo nulo
+fert$Age <- as.numeric(fert$Age) 
+fert$m1x <- as.numeric(fert$m1x)  
+fert$m1x[ is.na(fert$m1x)] <- 0   
+ 
+names(fert) <- c("edad", "h")# renom h para la función ste
 ```
 
 ### 1.2. Análisis Visual de los Insumos (Tasas)
 
-Antes de simular, es crucial entender la estructura de los datos de entrada. Graficamos las tasas específicas por edad para verificar que sigan los patrones demográficos esperados.
+Antes de simular, es importante entender la estructura de los datos de entrada. Graficar las tasas especificas por edad ayuda a verificar que sigan los patrones demográficos esperados.
 
-```{r grafico_mx, echo=TRUE, fig.width=6, fig.height=4}
-# Gráfico de las Tasas de Mortalidad (Mx)
+```{r grafico_mx, echo=TRUE}
+# grafico de las tasas de mortalidad(Mx)
 plot(mort$edad, mort$h, type="l", col="red", lwd=2, log="y",
      main="1. Tasas Mortalidad (Mx) USA, 2015", xlab="Edad", ylab="log(h)")
 ```
@@ -91,8 +90,8 @@ plot(mort$edad, mort$h, type="l", col="red", lwd=2, log="y",
 
 **Descripción:** Este gráfico muestra la estructura del riesgo de muerte por edad para la mujeres de Estados Unidos en 2015, se usa una escala logarítmica en el eje vertical para ver adecuadamente las variaciones de magnitud especialmente a edades tempranas. La curva sigue el patrón en forma de "J", siendo mas característica en las poblaciones modernas. Se observa un nivel de riesgo relativamente elevado en el año 0, que corresponde a la mortalidad infantil, luego se ve un descenso rápido hasta alcanzar el minimo durante la niñez (alrededor de los 10 años). A partir de la adolescencia y la adultez temprana, la curva toma un ascenso lineal en la escala logarítmica, lo que signfica un crecimiento exponencial del riesgo de muerte que se asocia al proceso biológico.
 
-```{r grafico_fx, echo=TRUE, fig.width=6, fig.height=4}
-# Gráfico de las Tasas de Fecundidad (m1x)
+```{r grafico_fx, echo=TRUE}
+#grafico de las Tasas de Fecundidad
 plot(fert$edad, fert$h, type="l", col="darkblue", lwd=2,
      main="2. Tasas Condicionales 1er Hijo (m1x) USA, 2015", xlab="Edad", ylab="h")
 grid()
@@ -100,73 +99,79 @@ grid()
 
 **Descripción:** En este gráfico se representa la distribución de las tasas condicionales de tener el primer hijo. Para la cohorte implícita en las tasas de 2015, se observa que la intensidad del inicio de la maternidad es prácticamente nula antes de los 15 años y asciende con 2 modas hasta alcanzar su cúspide pasado los 30 años. Este pico tardío muestra un patrón de postergación de la maternidad visto en sociedades mas desarrolladas. Posteriormente, las tasas descienden de forma acelerada a partir de los 35 años, volviéndose nulas al finalizar el período fértil.
 
------
 
-## 2\. Descripción Metodológica del Procedimiento
 
-Una vez validados los insumos, detallamos el mecanismo estadístico utilizado para la simulación. La generación de las duraciones individuales (variable aleatoria T) se basa en el Método de la Transformada Inversa aplicado a funciones de riesgo empíricas.
+## 2. Estrategia Metodológica
 
-### Fundamento Teórico y Algoritmo
+Para la generación de los tiempos de espera individuales, se usa el Método de la Transformada Inversa. Que permite transformar las tasas demográficas observadas en una distribución de duraciones, bajo el supuesto de que el riesgo es constante dentro de cada intervalo de edad.
 
-1.  Definición del Riesgo: El modelo asume que las tasas observadas ($M_x$ para mortalidad o $m_{1x}$ para fecundidad) actúan como la función de riesgo instantáneo h(t). Asumimos que este riesgo es constante dentro de cada intervalo de edad de un año (supuesto de Piecewise-Constant Hazard), lo que simplifica la integración matemática.
+### Fundamentos del Algoritmo
 
-2.  Cálculo del Riesgo Acumulado: Construimos la función de riesgo acumulado H(t) integrando las tasas por tramos. Esta función representa la acumulación total de exposición al riesgo hasta la edad t.
+El procedimiento se basa en tres componentes teóricos que permiten el paso tasasa a individuos:
 
-3.  Inversión Matemática: La base de la simulación es la relación entre el riesgo acumulado y la supervivencia: $S(t) = e^{-H(t)}$. Dado que la función de supervivencia sigue una distribución uniforme en el intervalo [0,1], podemos generar un número aleatorio uniforme U y despejar el tiempo T mediante la fórmula inversa:
-    $$T = H^{-1}(-\ln(U))$$
-    Esto implica encontrar la edad exacta T tal que el riesgo acumulado en ese punto sea igual al valor $-\ln(U)$.
+1.  **Modelización del Riesgo Instantáneo:** Se asume que las tasas especificas observadas en las tablas ($M_x$ o $m_{1x}$) equivalen a la función de riesgo $h(t)$. Para simplificar la integración matemática, se considera que este riesgo se mantiene constante dentro de cada tramo de edad.
+2.  **Construcción del Riesgo Acumulado:** A partir de las tasas, se llega a la función de riesgo acumulado $H(t)$, que es el resultado de la integración del riesgo hasta el tiempo $t$. Esta función es creciente y representa la cantidad de riesgo acumulado por un individuo desde el inicio de la exposición.
+3.  **Inversión de Probablidad:** Debido a que la función de distribución de supervivencia mapea tiempos a probabilidades en el rango [0,1], se puede hacer el proceso inverso: se genera un número aleatorio $U$ proveniente de una distribución Uniforme $U(0,1)$ y se despeja el tiempo $t$ asociado mediante la formula:
+    $$T = H^{-1}(-\ln(U)) $$
+    Esto significa buscar la edad exacta $T$ en la cual el riesgo acumulado alcanza el valor determinado por el componente aleatorio $-\ln(U)$.
 
-4.  Implementación Computacional (ste.r): Para resolver esto numéricamente, utilizamos la función ste(). En lugar de usar optimizadores genéricos que pueden ser inestables con funciones escalonadas, esta función implementa un método iterativo de búsqueda de intervalo.
+### Implementación Numérica (`ste.r`)
+  
+  La resolución analítica de la ecuación anterior para miles de casos requiere computación numérica. Para ello, utilizamos la función personalizada `ste()`.
 
-      - Primero, localiza el intervalo de edad entero $[x, x+1)$ donde se alcanza el riesgo objetivo.
-      - Segundo, calcula la fracción de tiempo exacta dentro de ese año mediante interpolación lineal, basándose en la tasa de ese intervalo específico.
 
-5.  Tratamiento de la Censura (Eventos No-Universales): Un aspecto crítico del modelo es su capacidad para manejar eventos que no ocurren a todos los individuos, como tener un primer hijo.
+### Manejo de Eventos No Universales
 
-      - El modelo calcula la probabilidad de supervivencia al final de la tabla ($S_{min} = e^{-H_{max}}$).
-      - Si el número aleatorio simulado U para un individuo es menor que $S_{min}$, significa que esa persona cae en la fracción de la población que nunca experimenta el evento.
-      - En estos casos, la función asigna explícitamente un tiempo $T = Inf$ (infinito), lo que se interpreta como una censura a la derecha al final de la vida reproductiva.
+Finalmente, el modelo `ste.r`  tiene en cuenta que no todos los individuos experimentan todos los eventos (ejemplo, el nacimiento del primer hijo).
 
------
+Entonces, el algoritmo calcula primero la probabilidad teórica de finalizar el periodo reproductivo sin hijos. Si el número aleatorio $U$ del individuo cae dentro de ese rango de "no ocurrencia", el sistema le asigna automáticamente un tiempo infinito. Entonces, la simulación distingue de manera correcta entre quienes postergan el evento y quienes nunca lo experimentan.
 
-## 3\. Simulación y Validación de Resultados
 
-En esta etapa procedemos a la ejecución del ejercicio: generar 10.000 biografías sintéticas para cada evento y validar si el modelo reproduce correctamente la realidad teórica subyacente.
+
+## 3. Generación de Datos y Validación del Modelo
+
+Una vez definido la metodologia, se hace la simulación de 10.000 trayectorias individuales para cada evento. El objetivo de esta etapa es verificar si el mecanismo propuesto es capaz de reproducir correctamente la estructura de las tasas originales. 
 
 ### 3.1. Ejecución de la Simulación
 
-Llamamos a la función ste() pasando como argumentos las tasas preparadas anteriormente. Solicitamos el retorno tanto de los tiempos simulados como del riesgo acumulado teórico (Haz=TRUE) para poder realizar la validación gráfica posterior.
+Se usa la función `ste()` descrita anteriormente, tomando como insumo las tasas limpias de mortalidad y fecundidad. El procedimiento no solo devuelve los tiempos simulados, sino también el vector de riesgo acumulado teórico, que es necesario para la validación del modelo. 
 
 ```{r simulacion_run, include=TRUE}
-# --- Simulación del Evento Muerte ---
-# Generamos 10.000 tiempos de vida
+#Simulacion del Evento Muerte
+#se generan 10.000 tiempos de espera basados en las tasas de mortalidad
 sim_muerte <- ste(n = 10000, edades = mort$edad, lambda = mort$h, Haz = TRUE)
-eventos_muerte <- sim_muerte[[1]] < Inf # Identificamos observaciones completas (muertes)
-H_muerte <- sim_muerte[[2]] # Guardamos el Riesgo Acumulado teórico para comparar
- 
-# --- Simulación del Evento Primer Hijo ---
-# Generamos 10.000 tiempos al primer nacimiento
+
+#vector logico para identificar eventos observados contra censurados
+eventos_muerte <- sim_muerte[[1]] < Inf 
+H_muerte <- sim_muerte[[2]] #riesgo acumulado teorico
+
+# Simulacion del Evento Primer Hijo
+# se repite el proceso para la fecundidad
 sim_hijo <- ste(n = 10000, edades = fert$edad, lambda = fert$h, Haz = TRUE)
-eventos_hijo <- sim_hijo[[1]] < Inf # Identificamos quiénes tuvieron hijos
+eventos_hijo <- sim_hijo[[1]] < Inf 
 H_hijo <- sim_hijo[[2]]
 ```
 
 ### 3.2. Comparación y Validación Gráfica
 
-El paso final y definitivo es la validación. Para ello, calculamos la función de supervivencia empírica de nuestros datos simulados utilizando el estimador de Kaplan-Meier (línea gris) y la superponemos con la función de supervivencia teórica derivada matemáticamente de las tasas (línea de color).
+La validación del modelo se realiza con la contraposición de dos curvas de supervivencia:
+
+1.  **Curva Esperada:** Calculada matemáticamente a partir de las tasas de entrada ($S(t) = e^{-H(t)}$). Representa el comportamiento ideal del fenomeno.
+2.  **Curva Simulada:** Estimada mediante el método de Kaplan-Meier sobre los 10.000 tiempos generados por el algoritmo.
+
+Si el procedimiento es correcto, la estimación Kaplan-Meier (linea gris) deberá superponerse a la función teórica (línea de color), confirmando que los datos simulados respetan la distribución de probabilidad original.
 
 #### Validación de Mortalidad
 
-```{r validacion_muerte, echo=TRUE, fig.width=6, fig.height=4}
-# Graficamos la función de supervivencia estimada (Kaplan-Meier) de los datos simulados
+```{r validacion_muerte, echo=TRUE}
+#graficamos la función de supervivencia estimada (Kaplan-Meier) de los datos simulados
 plot(survfit(Surv(sim_muerte[[1]], eventos_muerte) ~ 1), 
      main="3. S(t) Mortalidad (KM vs Teórico)", 
      xlab="Edad (t)", ylab="S(t)", col="darkgray", lwd=3, mark.time = FALSE,
-     # Ajustamos los límites para asegurar que la curva teórica completa sea visible
      xlim=c(0, length(H_muerte) - 1), 
      ylim=c(0, 1))
 
-# Superponemos la curva teórica esperada (exp(-H))
+# superponemos la curva teorica esperada
 lines(0:(length(H_muerte)-1), exp(-H_muerte), lwd = 3, col = "red", lty = 2)
 legend("bottomleft", c("Simulado (KM)", "Teórico"), col=c("darkgray","red"), lty=c(1,2), cex=0.7)
 ```
@@ -175,19 +180,16 @@ legend("bottomleft", c("Simulado (KM)", "Teórico"), col=c("darkgray","red"), lt
 
 #### Validación de Fecundidad (Primer Hijo)
 
-```{r validacion_fecundidad, echo=TRUE, fig.width=6, fig.height=4}
-# Graficamos la función de supervivencia estimada (Kaplan-Meier)
+```{r validacion_fecundidad}
+#graficamos la funcion de supervivencia estimada
 plot(survfit(Surv(sim_hijo[[1]], eventos_hijo) ~ 1), 
      main="4. S(t) Primer Hijo (KM vs Teórico)", 
      xlab="Edad (t)", ylab="S(t)", col="darkgray", lwd=3, xlim=c(10, 50), mark.time = FALSE)
 
-# Superponemos la curva teórica. Añadimos 1s al inicio para las edades pre-reproductivas.
+#superponemos la curva teórica
 S_hijo_teorica <- c(rep(1, min(fert$edad)), exp(-H_hijo))
 lines(0:(length(S_hijo_teorica)-1), S_hijo_teorica, lwd=2, col="blue", lty=2)
 legend("bottomleft", c("Simulado (KM)", "Teórico"), col=c("darkgray","blue"), lty=c(1,2), cex=0.7)
 ```
 
 **Resultados Obtenidos:** Este último gráfico valida la simulación del evento primer nacimiento, comparando la probabilidad de permanecer sin hijos a lo largo del tiempo. La curva muestra un descenso mayor entre los 20 y 35 años, que coincide con las edades de mayor fecundidad. El hecho fundamental de este gráfico es que la función de supervivencia no desciende hasta cero, sino que se estabiliza en una meseta a partir de los 40 años. El nivel que queda al final representa la proporción de mujeres que terminan su vida fértil sin haber tenido hijos. La coincidencia entre ambas curvas en la meseta final valida mas el modelo: indica que se asignó correctamente tiempos censurados (infinitos) a las mujeres que no experimentaron la maternidad.
-
-```
-```
